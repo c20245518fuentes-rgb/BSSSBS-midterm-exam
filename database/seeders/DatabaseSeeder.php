@@ -19,6 +19,8 @@ class DatabaseSeeder extends Seeder
      */
     public function run(): void
     {
+        $this->call(StylistSeeder::class);
+
         $clients = collect([
             ['Juan Dela Cruz', '+639171234567'],
             ['Maria Santos', '+639187654321'],
@@ -30,16 +32,11 @@ class DatabaseSeeder extends Seeder
             ['name' => $client[0]],
         ));
 
-        $stylists = collect([
-            ['Alex Ramos', '+639991234567', 'Hair Colorist'],
-            ['Bella Cruz', '+639992345678', 'Senior Stylist'],
-            ['Carlo Diaz', '+639993456789', 'Barber'],
-            ['Diana Lim', '+639994567890', 'Nail Technician'],
-            ['Ethan Tan', '+639995678901', 'Makeup Artist'],
-        ])->map(fn (array $stylist): Stylist => Stylist::query()->firstOrCreate(
-            ['phone' => $stylist[1]],
-            ['name' => $stylist[0], 'specialization' => $stylist[2]],
-        ));
+        $stylists = collect(StylistSeeder::STYLISTS)->map(
+            fn (array $stylist): Stylist => Stylist::query()
+                ->where('phone', $stylist['phone'])
+                ->firstOrFail(),
+        );
 
         $services = collect([
             ['Hair', 'Haircut', 45, 500],
