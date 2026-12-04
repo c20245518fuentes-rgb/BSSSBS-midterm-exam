@@ -1,4 +1,4 @@
-import { Link, usePage } from '@inertiajs/react';
+import { usePage } from '@inertiajs/react';
 import AppLayout from '../../Components/AppLayout';
 import { CsrfField, formatDateTime, formatMoney, Pagination } from '../../Components/FormFields';
 import type { Appointment, Client, Paginator, Service, SharedPageProps, Stylist } from '../../types';
@@ -15,7 +15,7 @@ type Props = {
 };
 
 export default function AppointmentIndex({ appointments, clients, stylists, services }: Props) {
-    const { auth, timezone } = usePage<SharedPageProps>().props;
+    const { timezone } = usePage<SharedPageProps>().props;
 
     return (
         <AppLayout title="Appointments">
@@ -26,7 +26,6 @@ export default function AppointmentIndex({ appointments, clients, stylists, serv
                         <h1 className="mt-2 text-3xl font-semibold tracking-tight">Appointments</h1>
                         <p className="mt-2 text-sm text-white/80">Manage bookings, statuses, and invoices in one place.</p>
                     </div>
-                    {auth.user?.can_manage_studio && <Link className="inline-flex h-11 items-center justify-center rounded-xl bg-white px-5 text-sm font-medium text-[#5f4549] shadow-sm transition hover:bg-brand-soft" href="/appointments/create">Book appointment</Link>}
                 </section>
 
                 <div className="flex flex-wrap items-center justify-between gap-3">
