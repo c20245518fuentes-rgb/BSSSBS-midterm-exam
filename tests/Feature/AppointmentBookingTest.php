@@ -34,7 +34,7 @@ class AppointmentBookingTest extends TestCase
         $this->post(route('appointments.store'), [
             'stylist_id' => $stylist->id,
             'service_id' => $service->id,
-            'appointment_datetime' => '2030-05-10 10:00:00',
+            'appointment_datetime' => $this->appointmentDateTime(30),
         ])->assertRedirect(route('appointments.index'));
 
         $this->assertDatabaseCount('billing_invoices', 1);
@@ -48,13 +48,62 @@ class AppointmentBookingTest extends TestCase
             ->post(route('appointments.store'), [
                 'stylist_id' => $stylist->id,
                 'service_id' => $service->id,
-                'appointment_datetime' => '2030-05-10 11:30:00',
+                'appointment_datetime' => $this->appointmentDateTime(30, '11:30:00'),
             ])
             ->assertRedirect(route('appointments.create'))
             ->assertSessionHasErrors('appointment_datetime');
 
         $this->assertDatabaseCount('appointments', 1);
         $this->assertDatabaseCount('billing_invoices', 1);
+    }
+
+    public function test_bookings_are_limited_to_shop_hours_and_the_one_year_window(): void
+    {
+        $this->signInAsCustomer();
+        $stylist = Stylist::factory()->create();
+        $service = Service::factory()->create(['duration_min' => 60]);
+
+        foreach (['07:30:00', '19:30:00', '20:30:00'] as $time) {
+            $this->from(route('appointments.create'))
+                ->post(route('appointments.store'), [
+                    'stylist_id' => $stylist->id,
+                    'service_id' => $service->id,
+                    'appointment_datetime' => $this->appointmentDateTime(30, $time),
+                ])
+                ->assertRedirect(route('appointments.create'))
+                ->assertSessionHasErrors('appointment_datetime');
+        }
+
+        $this->from(route('appointments.create'))
+            ->post(route('appointments.store'), [
+                'stylist_id' => $stylist->id,
+                'service_id' => $service->id,
+                'appointment_datetime' => '2046-05-10 10:00:00',
+            ])
+            ->assertRedirect(route('appointments.create'))
+            ->assertSessionHasErrors('appointment_datetime');
+
+        $this->post(route('appointments.store'), [
+            'stylist_id' => $stylist->id,
+            'service_id' => $service->id,
+            'appointment_datetime' => $this->appointmentDateTime(30, '19:00:00'),
+        ])->assertRedirect(route('appointments.index'));
+
+        $this->assertDatabaseCount('appointments', 1);
+    }
+
+    public function test_customers_cannot_book_past_appointments(): void
+    {
+        $this->signInAsCustomer();
+
+        $this->from(route('appointments.create'))
+            ->post(route('appointments.store'), [
+                'stylist_id' => Stylist::factory()->create()->id,
+                'service_id' => Service::factory()->create()->id,
+                'appointment_datetime' => now()->subDay()->setTime(10, 0)->format('Y-m-d H:i:s'),
+            ])
+            ->assertRedirect(route('appointments.create'))
+            ->assertSessionHasErrors('appointment_datetime');
     }
 
     public function test_customers_book_for_themselves_and_only_see_their_own_appointments(): void
@@ -70,12 +119,14 @@ class AppointmentBookingTest extends TestCase
             ->assertInertia(fn (Assert $page) => $page
                 ->component('Appointments/Create')
                 ->where('isStudio', false)
-                ->has('clients', 0));
+                ->has('clients', 0)
+                ->has('minAppointmentDateTime')
+                ->has('maxAppointmentDateTime'));
 
         $this->post(route('appointments.store'), [
             'stylist_id' => $stylist->id,
             'service_id' => $service->id,
-            'appointment_datetime' => '2030-05-10 10:00:00',
+            'appointment_datetime' => $this->appointmentDateTime(30),
         ])->assertRedirect(route('appointments.index'));
 
         $this->assertDatabaseHas('appointments', [
@@ -88,7 +139,7 @@ class AppointmentBookingTest extends TestCase
             'client_id' => $otherClient->id,
             'stylist_id' => $stylist->id,
             'service_id' => $service->id,
-            'appointment_datetime' => '2030-05-11 10:00:00',
+            'appointment_datetime' => $this->appointmentDateTime(31),
         ])->assertSessionHasErrors('client_id');
 
         Appointment::factory()->create(['client_id' => $otherClient->id]);
@@ -233,42 +284,41 @@ class AppointmentBookingTest extends TestCase
         $this->signInAsCustomer();
         $stylist = Stylist::factory()->create();
         $service = Service::factory()->create(['duration_min' => 45]);
+        $appointmentDate = $this->appointmentDateTime(30);
 
         $this->post(route('appointments.store'), [
             'stylist_id' => $stylist->id,
             'service_id' => $service->id,
-            'appointment_datetime' => '2030-05-10 10:00:00',
+            'appointment_datetime' => $appointmentDate,
         ])->assertRedirect(route('appointments.index'));
 
         $this->post(route('appointments.store'), [
             'stylist_id' => $stylist->id,
             'service_id' => $service->id,
-            'appointment_datetime' => '2030-05-10 10:45:00',
+            'appointment_datetime' => $this->appointmentDateTime(30, '10:45:00'),
         ])->assertRedirect(route('appointments.index'));
 
         $this->assertDatabaseCount('appointments', 2);
         $this->assertDatabaseCount('billing_invoices', 2);
     }
 
-    public function test_long_service_overlap_is_detected_across_day_boundaries(): void
+    public function test_long_service_overlap_is_detected_within_shop_hours(): void
     {
         $this->signInAsCustomer();
         $stylist = Stylist::factory()->create();
-        $service = Service::factory()->create([
-            'duration_min' => Service::MAX_DURATION_MINUTES,
-        ]);
+        $service = Service::factory()->create(['duration_min' => 600]);
 
         $this->post(route('appointments.store'), [
             'stylist_id' => $stylist->id,
             'service_id' => $service->id,
-            'appointment_datetime' => '2030-05-10 10:00:00',
+            'appointment_datetime' => $this->appointmentDateTime(30, '08:00:00'),
         ])->assertRedirect(route('appointments.index'));
 
         $this->from(route('appointments.create'))
             ->post(route('appointments.store'), [
                 'stylist_id' => $stylist->id,
                 'service_id' => $service->id,
-                'appointment_datetime' => '2030-05-11 09:00:00',
+                'appointment_datetime' => $this->appointmentDateTime(30, '09:00:00'),
             ])
             ->assertRedirect(route('appointments.create'))
             ->assertSessionHasErrors('appointment_datetime');
@@ -300,17 +350,20 @@ class AppointmentBookingTest extends TestCase
                 ->component('Appointments/Create')
                 ->where('isStudio', false)
                 ->has('stylists')
-                ->has('services'));
+                ->has('services')
+                ->has('minAppointmentDateTime')
+                ->has('maxAppointmentDateTime'));
 
+        $bookingDateTime = $this->appointmentDateTime(31);
         $this->post(route('appointments.store'), [
             'stylist_id' => $stylist->id,
             'service_id' => $service->id,
-            'appointment_datetime' => '2030-05-11 10:00:00',
+            'appointment_datetime' => $bookingDateTime,
         ])->assertRedirect(route('appointments.index'));
 
         $this->assertDatabaseHas('appointments', [
             'client_id' => $client->id,
-            'appointment_datetime' => '2030-05-11 10:00:00',
+            'appointment_datetime' => $bookingDateTime,
         ]);
 
         $this->get(route('appointments.index'))
@@ -353,7 +406,7 @@ class AppointmentBookingTest extends TestCase
         $this->post(route('appointments.store'), [
             'stylist_id' => $appointment->stylist_id,
             'service_id' => $appointment->service_id,
-            'appointment_datetime' => '2030-05-10 12:00:00',
+            'appointment_datetime' => $this->appointmentDateTime(30, '12:00:00'),
         ])->assertSessionHasErrors('client_id');
         $this->get(route('appointments.index'))
             ->assertInertia(fn (Assert $page) => $page->component('Appointments/Index'));
@@ -365,7 +418,7 @@ class AppointmentBookingTest extends TestCase
             'client_id' => $appointment->client_id,
             'stylist_id' => $appointment->stylist_id,
             'service_id' => $appointment->service_id,
-            'appointment_datetime' => '2030-05-10 10:00:00',
+            'appointment_datetime' => $this->appointmentDateTime(30),
         ])->assertForbidden();
 
         $this->post(route('billing-invoices.pay', $invoice))->assertForbidden();
@@ -386,7 +439,7 @@ class AppointmentBookingTest extends TestCase
         $this->post(route('appointments.store'), [
             'stylist_id' => $stylist->id,
             'service_id' => $originalService->id,
-            'appointment_datetime' => '2030-05-10 10:00:00',
+            'appointment_datetime' => $this->appointmentDateTime(30),
         ])->assertRedirect(route('appointments.index'));
 
         $this->actingAs(User::factory()->admin()->create());
@@ -395,7 +448,7 @@ class AppointmentBookingTest extends TestCase
             'client_id' => $client->id,
             'stylist_id' => $stylist->id,
             'service_id' => $newService->id,
-            'appointment_datetime' => '2030-05-10 11:00:00',
+            'appointment_datetime' => $this->appointmentDateTime(30, '11:00:00'),
             'status' => Appointment::STATUS_SCHEDULED,
         ])->assertRedirect(route('appointments.index'));
 
@@ -526,5 +579,10 @@ class AppointmentBookingTest extends TestCase
         $this->actingAs($customer);
 
         return $client;
+    }
+
+    private function appointmentDateTime(int $daysAhead = 30, string $time = '10:00:00'): string
+    {
+        return now()->addDays($daysAhead)->setTimeFromTimeString($time)->format('Y-m-d H:i:s');
     }
 }

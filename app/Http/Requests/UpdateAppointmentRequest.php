@@ -5,6 +5,7 @@ namespace App\Http\Requests;
 use App\Models\Appointment;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 class UpdateAppointmentRequest extends FormRequest
 {
@@ -23,7 +24,11 @@ class UpdateAppointmentRequest extends FormRequest
     {
         return [
             'client_id' => ['required', 'integer', 'exists:clients,id'],
-            'stylist_id' => ['required', 'integer', 'exists:stylists,id'],
+            'stylist_id' => [
+                'required',
+                'integer',
+                Rule::exists('stylists', 'id')->where('is_archived', false),
+            ],
             'service_id' => ['required', 'integer', 'exists:services,id'],
             'appointment_datetime' => ['required', 'date'],
             'status' => ['sometimes', 'in:'.Appointment::STATUS_SCHEDULED.','.Appointment::STATUS_CANCELLED],
@@ -37,7 +42,7 @@ class UpdateAppointmentRequest extends FormRequest
     {
         return [
             'client_id.exists' => 'Select an existing client.',
-            'stylist_id.exists' => 'Select an existing stylist.',
+            'stylist_id.exists' => 'Select an active stylist.',
             'service_id.exists' => 'Select an existing service.',
             'status.in' => 'Appointments can only be scheduled or cancelled here; payment completes them.',
         ];

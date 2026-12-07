@@ -48,7 +48,11 @@ class AppointmentController extends Controller
                 ->orderByDesc('appointment_datetime')
                 ->paginate(15),
             'clients' => Client::query()->select(['id', 'name'])->orderBy('name')->get(),
-            'stylists' => Stylist::query()->select(['id', 'name'])->orderBy('name')->get(),
+            'stylists' => Stylist::query()
+                ->where('is_archived', false)
+                ->select(['id', 'name'])
+                ->orderBy('name')
+                ->get(),
             'services' => Service::query()->select(['id', 'name'])->orderBy('name')->get(),
         ]);
     }
@@ -59,10 +63,13 @@ class AppointmentController extends Controller
 
         return Inertia::render('Appointments/Create', [
             'isStudio' => $canManageStudio,
+            'minAppointmentDateTime' => now()->addMinute()->startOfMinute()->format('Y-m-d\TH:i'),
+            'maxAppointmentDateTime' => now()->addYear()->startOfMinute()->format('Y-m-d\TH:i'),
             'clients' => $canManageStudio
                 ? Client::query()->select(['id', 'name', 'phone'])->orderBy('name')->get()
                 : collect(),
             'stylists' => Stylist::query()
+                ->where('is_archived', false)
                 ->select(['id', 'name', 'specialization'])
                 ->orderBy('name')
                 ->get(),

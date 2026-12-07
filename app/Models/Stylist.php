@@ -10,7 +10,14 @@ class Stylist extends Model
 {
     use HasFactory;
 
-    protected $fillable = ['name', 'phone', 'specialization'];
+    protected $fillable = ['name', 'phone', 'specialization', 'is_archived'];
+
+    protected function casts(): array
+    {
+        return [
+            'is_archived' => 'boolean',
+        ];
+    }
 
     public function appointments(): HasMany
     {

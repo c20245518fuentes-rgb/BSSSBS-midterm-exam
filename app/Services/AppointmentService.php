@@ -12,17 +12,25 @@ use Illuminate\Validation\ValidationException;
 
 class AppointmentService
 {
+    private const SHOP_OPENING_HOUR = 8;
+
+    private const SHOP_CLOSING_HOUR = 20;
+
     /**
      * @param  array{client_id: int|string, stylist_id: int|string, service_id: int|string, appointment_datetime: string, status?: string}  $data
      */
     public function createAppointment(array $data): Appointment
     {
         return DB::transaction(function () use ($data): Appointment {
-            $stylist = Stylist::query()->lockForUpdate()->findOrFail($data['stylist_id']);
+            $stylist = Stylist::query()
+                ->where('is_archived', false)
+                ->lockForUpdate()
+                ->findOrFail($data['stylist_id']);
             $service = Service::query()->findOrFail($data['service_id']);
             $startsAt = Carbon::parse($data['appointment_datetime']);
 
             if (($data['status'] ?? Appointment::STATUS_SCHEDULED) !== Appointment::STATUS_CANCELLED) {
+                $this->ensureAppointmentFitsShopHours($service, $startsAt);
                 $this->ensureStylistIsAvailable($stylist, $service, $startsAt);
             }
 
@@ -57,11 +65,15 @@ class AppointmentService
                 ]);
             }
 
-            $stylist = Stylist::query()->lockForUpdate()->findOrFail($data['stylist_id']);
+            $stylist = Stylist::query()
+                ->where('is_archived', false)
+                ->lockForUpdate()
+                ->findOrFail($data['stylist_id']);
             $service = Service::query()->findOrFail($data['service_id']);
             $startsAt = Carbon::parse($data['appointment_datetime']);
 
             if (($data['status'] ?? $appointment->status) !== Appointment::STATUS_CANCELLED) {
+                $this->ensureAppointmentFitsShopHours($service, $startsAt);
                 $this->ensureStylistIsAvailable($stylist, $service, $startsAt, $appointment->id);
             }
 
@@ -80,6 +92,19 @@ class AppointmentService
 
             return $appointment->refresh()->load(['client', 'stylist', 'service', 'billingInvoice']);
         });
+    }
+
+    private function ensureAppointmentFitsShopHours(Service $service, Carbon $startsAt): void
+    {
+        $opensAt = $startsAt->copy()->startOfDay()->setTime(self::SHOP_OPENING_HOUR, 0);
+        $closesAt = $startsAt->copy()->startOfDay()->setTime(self::SHOP_CLOSING_HOUR, 0);
+        $endsAt = $startsAt->copy()->addMinutes($service->duration_min);
+
+        if ($startsAt->lt($opensAt) || $endsAt->gt($closesAt)) {
+            throw ValidationException::withMessages([
+                'appointment_datetime' => 'Appointments must start at or after 8:00 AM and finish by 8:00 PM.',
+            ]);
+        }
     }
 
     private function ensureStylistIsAvailable(

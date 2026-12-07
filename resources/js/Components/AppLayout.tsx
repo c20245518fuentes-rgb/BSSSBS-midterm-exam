@@ -83,6 +83,7 @@ export default function AppLayout({ children, title }: AppLayoutProps) {
         { href: '/dashboard', label: 'Dashboard', icon: '⌂', match: (p: string) => p.startsWith('/dashboard'), show: user.can_manage_studio },
         { href: '/appointments', label: 'Appointments', icon: '▦', match: (p: string) => p.startsWith('/appointments') },
         { href: '/services', label: 'Services', icon: '✦', match: (p: string) => p.startsWith('/services') },
+        { href: '/stylists', label: 'Stylists', icon: '✂', match: (p: string) => p.startsWith('/stylists'), show: user.can_manage_studio },
         { href: '/profile', label: 'Profile', icon: '◌', match: (p: string) => p.startsWith('/profile'), show: !user.can_manage_studio },
     ].filter((item) => item.show !== false);
 

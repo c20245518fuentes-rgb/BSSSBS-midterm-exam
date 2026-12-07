@@ -9,6 +9,7 @@ use App\Http\Controllers\BillingInvoiceController;
 use App\Http\Controllers\CustomerProfileController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\ServiceController;
+use App\Http\Controllers\StylistController;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware('guest')->group(function (): void {
@@ -54,6 +55,14 @@ Route::middleware('auth')->group(function (): void {
 
         Route::resource('services', ServiceController::class)
             ->only(['create', 'store', 'update']);
+
+        Route::resource('stylists', StylistController::class)
+            ->only(['index', 'create', 'store', 'edit', 'update']);
+
+        Route::patch('stylists/{stylist}/archive', [StylistController::class, 'archive'])
+            ->name('stylists.archive');
+        Route::patch('stylists/{stylist}/unarchive', [StylistController::class, 'unarchive'])
+            ->name('stylists.unarchive');
 
         Route::resource('appointments', AppointmentController::class)
             ->only(['update']);

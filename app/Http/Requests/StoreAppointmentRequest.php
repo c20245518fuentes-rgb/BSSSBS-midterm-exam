@@ -5,6 +5,7 @@ namespace App\Http\Requests;
 use App\Models\Appointment;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 class StoreAppointmentRequest extends FormRequest
 {
@@ -27,9 +28,18 @@ class StoreAppointmentRequest extends FormRequest
             'client_id' => $canManageStudio
                 ? ['required', 'integer', 'exists:clients,id']
                 : ['prohibited'],
-            'stylist_id' => ['required', 'integer', 'exists:stylists,id'],
+            'stylist_id' => [
+                'required',
+                'integer',
+                Rule::exists('stylists', 'id')->where('is_archived', false),
+            ],
             'service_id' => ['required', 'integer', 'exists:services,id'],
-            'appointment_datetime' => ['required', 'date'],
+            'appointment_datetime' => [
+                'required',
+                'date',
+                'after_or_equal:'.now()->addMinute()->startOfMinute()->format('Y-m-d H:i:s'),
+                'before_or_equal:'.now()->addYear()->startOfMinute()->format('Y-m-d H:i:s'),
+            ],
             'status' => $canManageStudio
                 ? ['sometimes', 'in:'.Appointment::STATUS_SCHEDULED.','.Appointment::STATUS_CANCELLED]
                 : ['prohibited'],
@@ -42,8 +52,10 @@ class StoreAppointmentRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'stylist_id.exists' => 'Select an existing stylist.',
+            'stylist_id.exists' => 'Select an active stylist.',
             'service_id.exists' => 'Select an existing service.',
+            'appointment_datetime.after_or_equal' => 'Choose a future appointment time.',
+            'appointment_datetime.before_or_equal' => 'Appointments can only be booked up to one year in advance.',
         ];
     }
 }
