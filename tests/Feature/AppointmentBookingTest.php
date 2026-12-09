@@ -244,11 +244,27 @@ class AppointmentBookingTest extends TestCase
             'appointment_datetime' => $appointmentDatetime,
             'status' => Appointment::STATUS_SCHEDULED,
         ]);
-        Appointment::factory()->create([
+        $cancelledAppointment = Appointment::factory()->create([
             'stylist_id' => $stylist->id,
             'service_id' => $service->id,
             'appointment_datetime' => $appointmentDatetime->copy()->addHour(),
             'status' => Appointment::STATUS_CANCELLED,
+        ]);
+        BillingInvoice::factory()->create([
+            'appointment_id' => $cancelledAppointment->id,
+            'total_amount' => 400,
+            'payment_status' => BillingInvoice::PAYMENT_UNPAID,
+        ]);
+        $anotherCancelledAppointment = Appointment::factory()->create([
+            'stylist_id' => $stylist->id,
+            'service_id' => $service->id,
+            'appointment_datetime' => $appointmentDatetime->copy()->addHours(2),
+            'status' => Appointment::STATUS_CANCELLED,
+        ]);
+        BillingInvoice::factory()->create([
+            'appointment_id' => $anotherCancelledAppointment->id,
+            'total_amount' => 500,
+            'payment_status' => BillingInvoice::PAYMENT_UNPAID,
         ]);
         BillingInvoice::factory()->create([
             'appointment_id' => $todayAppointment->id,

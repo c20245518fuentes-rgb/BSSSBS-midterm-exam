@@ -35,13 +35,21 @@ class AppointmentNotification extends Notification
      */
     public function toDatabase(object $notifiable): array
     {
-        $appointment = $this->appointment->loadMissing(['stylist', 'service']);
+        $appointment = $this->appointment->loadMissing(['client', 'stylist', 'service']);
         $appointmentTime = $appointment->appointment_datetime->format('M j, Y \a\t g:i A');
         [$title, $message] = match ($this->event) {
             'booked' => ['Appointment booked', 'Your appointment on '.$appointmentTime.' has been booked.'],
             'rescheduled' => ['Appointment rescheduled', 'Your appointment has been rescheduled to '.$appointmentTime.'.'],
             'cancelled' => ['Appointment cancelled', 'Your appointment on '.$appointmentTime.' was cancelled.'],
             'paid' => ['Payment received', 'Your appointment on '.$appointmentTime.' has been marked as paid.'],
+            'new_booking' => [
+                'New customer booking',
+                $appointment->client->name.' booked '.$appointment->service->name.' with '.$appointment->stylist->name.' on '.$appointmentTime.'.',
+            ],
+            'customer_cancelled' => [
+                'Customer cancelled an appointment',
+                $appointment->client->name.' cancelled an appointment with '.$appointment->stylist->name.' on '.$appointmentTime.'.',
+            ],
             default => ['Appointment reminder', 'Your appointment is scheduled for '.$appointmentTime.'.'],
         };
 

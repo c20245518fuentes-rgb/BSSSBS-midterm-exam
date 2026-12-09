@@ -156,6 +156,52 @@ class AppointmentConvenienceFeaturesTest extends TestCase
             ->assertSessionHasErrors('appointment');
     }
 
+    public function test_customer_bookings_notify_all_studio_and_admin_users(): void
+    {
+        $studioUser = User::factory()->studio()->create();
+        $adminUser = User::factory()->admin()->create();
+        $customer = $this->createCustomer();
+        $stylist = Stylist::factory()->create();
+        $service = Service::factory()->create();
+        Notification::fake();
+
+        $this->actingAs($customer)
+            ->post(route('appointments.store'), [
+                'stylist_id' => $stylist->id,
+                'service_id' => $service->id,
+                'appointment_datetime' => $this->appointmentDateTime(30),
+            ])
+            ->assertRedirect(route('appointments.index'));
+
+        foreach ([$studioUser, $adminUser] as $studioRecipient) {
+            Notification::assertSentTo($studioRecipient, AppointmentNotification::class, fn (AppointmentNotification $notification): bool => $notification->event === 'new_booking');
+        }
+    }
+
+    public function test_customer_cancellations_notify_all_studio_and_admin_users(): void
+    {
+        $studioUser = User::factory()->studio()->create();
+        $adminUser = User::factory()->admin()->create();
+        $customer = $this->createCustomer();
+        $appointment = Appointment::factory()->create([
+            'client_id' => $customer->client()->value('id'),
+            'appointment_datetime' => $this->appointmentDateTime(30),
+        ]);
+        $appointment->billingInvoice()->create([
+            'total_amount' => 500,
+            'payment_status' => BillingInvoice::PAYMENT_UNPAID,
+        ]);
+        Notification::fake();
+
+        $this->actingAs($customer)
+            ->patch(route('appointments.cancel', $appointment))
+            ->assertRedirect(route('appointments.index'));
+
+        foreach ([$studioUser, $adminUser] as $studioRecipient) {
+            Notification::assertSentTo($studioRecipient, AppointmentNotification::class, fn (AppointmentNotification $notification): bool => $notification->event === 'customer_cancelled');
+        }
+    }
+
     public function test_weekly_recurring_bookings_create_separate_invoiced_appointments_for_three_months(): void
     {
         $customer = $this->createCustomer();

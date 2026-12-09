@@ -35,6 +35,8 @@ class DashboardController extends Controller
                     ->count(),
                 'unpaid_amount' => (float) BillingInvoice::query()
                     ->where('payment_status', BillingInvoice::PAYMENT_UNPAID)
+                    ->whereHas('appointment', fn ($query) => $query
+                        ->where('status', '!=', Appointment::STATUS_CANCELLED))
                     ->sum('total_amount'),
                 'monthly_paid_amount' => (float) BillingInvoice::query()
                     ->where('payment_status', BillingInvoice::PAYMENT_PAID)

@@ -10,8 +10,10 @@ use App\Models\BillingInvoice;
 use App\Models\Client;
 use App\Models\Service;
 use App\Models\Stylist;
+use App\Models\User;
 use App\Notifications\AppointmentNotification;
 use App\Services\AppointmentService;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -111,7 +113,8 @@ class AppointmentController extends Controller
     public function store(StoreAppointmentRequest $request, AppointmentService $appointmentService): RedirectResponse
     {
         $data = $request->validated();
-        if (! $request->user()->canManageStudio()) {
+        $isCustomerBooking = ! $request->user()->canManageStudio();
+        if ($isCustomerBooking) {
             $data['client_id'] = $request->user()->client()->firstOrFail()->id;
         }
 
@@ -124,6 +127,9 @@ class AppointmentController extends Controller
 
             foreach ($appointments as $appointment) {
                 $this->notifyAppointmentOwner($appointment, 'booked');
+                if ($isCustomerBooking) {
+                    $this->notifyStudioUsers($appointment, 'new_booking');
+                }
             }
 
             return to_route('appointments.index')->with(
@@ -137,6 +143,9 @@ class AppointmentController extends Controller
             $appointment,
             $appointment->status === Appointment::STATUS_CANCELLED ? 'cancelled' : 'booked',
         );
+        if ($isCustomerBooking) {
+            $this->notifyStudioUsers($appointment, 'new_booking');
+        }
 
         return to_route('appointments.index')->with('success', 'Appointment booked and invoice created.');
     }
@@ -185,6 +194,7 @@ class AppointmentController extends Controller
 
         $cancelledAppointment = $appointmentService->cancelAppointment($appointment->id);
         $this->notifyAppointmentOwner($cancelledAppointment, 'cancelled');
+        $this->notifyStudioUsers($cancelledAppointment, 'customer_cancelled');
 
         return to_route('appointments.index')->with('success', 'Appointment cancelled successfully.');
     }
@@ -254,5 +264,17 @@ class AppointmentController extends Controller
     {
         $appointment->loadMissing('client.user');
         $appointment->client?->user?->notify(new AppointmentNotification($appointment, $event));
+    }
+
+    private function notifyStudioUsers(Appointment $appointment, string $event): void
+    {
+        $appointment->loadMissing(['client', 'service', 'stylist']);
+
+        User::query()
+            ->where(function (Builder $query): void {
+                $query->whereIn('role', [User::ROLE_STUDIO, User::ROLE_ADMIN])
+                    ->orWhere('is_admin', true);
+            })
+            ->each(fn (User $user) => $user->notify(new AppointmentNotification($appointment, $event)));
     }
 }
