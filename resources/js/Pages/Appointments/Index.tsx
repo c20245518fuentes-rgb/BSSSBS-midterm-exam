@@ -74,7 +74,7 @@ export default function AppointmentIndex({ appointments, clients, stylists, serv
                                                 ) : <span className="text-subtle">—</span>}
                                             </td>
                                             <td className="px-4 py-4 text-right sm:px-6">
-                                                {appointment.status !== 'Completed' && (
+                                                {appointment.status !== 'Completed' && appointment.status !== 'Cancelled' && (
                                                     <details className="relative inline-block text-left">
                                                         <summary className="inline-flex h-9 list-none items-center rounded-full border border-border bg-surface px-3 text-xs font-medium transition hover:bg-muted">Edit</summary>
                                                         <div className="absolute right-0 z-20 mt-2 w-72 rounded-2xl border border-border bg-surface p-4 text-left shadow-soft">

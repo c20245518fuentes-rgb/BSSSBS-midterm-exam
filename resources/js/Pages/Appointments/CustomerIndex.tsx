@@ -1,11 +1,12 @@
 import { Link, usePage } from '@inertiajs/react';
 import AppLayout from '../../Components/AppLayout';
-import { formatDateTime, formatMoney, Pagination } from '../../Components/FormFields';
+import { CsrfField, formatDateTime, formatMoney, Pagination } from '../../Components/FormFields';
 import type { Appointment, Paginator, Service, SharedPageProps, Stylist } from '../../types';
 
 type CustomerAppointment = Omit<Appointment, 'client' | 'stylist' | 'service'> & {
     stylist: Pick<Stylist, 'id' | 'name'>;
     service: Pick<Service, 'id' | 'name'>;
+    can_reschedule: boolean;
 };
 
 export default function CustomerIndex({ appointments }: { appointments: Paginator<CustomerAppointment> }) {
@@ -59,6 +60,7 @@ export default function CustomerIndex({ appointments }: { appointments: Paginato
                                             <p className="font-semibold text-foreground">{appointment.service.name}</p>
                                             <p className="mt-1 text-sm text-subtle">{time.date} at {time.time}</p>
                                             <p className="mt-1 text-sm text-subtle">with {appointment.stylist.name}</p>
+                                            {appointment.recurring_appointment_series && <p className="mt-1 text-xs font-medium capitalize text-brand">{appointment.recurring_appointment_series.frequency} recurring booking</p>}
                                         </div>
                                     </div>
                                     <div className="flex flex-wrap items-center gap-3 sm:justify-end sm:text-right">
@@ -68,6 +70,20 @@ export default function CustomerIndex({ appointments }: { appointments: Paginato
                                                 <p className="font-medium">{formatMoney(invoice.total_amount)}</p>
                                                 <p className="mt-0.5 text-xs text-subtle">{invoice.payment_status}</p>
                                             </div>
+                                        )}
+                                        {appointment.status === 'Scheduled' && (
+                                            <>
+                                                {appointment.can_reschedule && <Link className="inline-flex h-9 items-center rounded-full border border-border bg-surface px-3 text-xs font-medium transition hover:bg-muted" href={`/appointments/${appointment.id}/reschedule`}>Reschedule</Link>}
+                                                <form action={`/appointments/${appointment.id}/cancel`} method="post" onSubmit={(event) => {
+                                                    if (!window.confirm('Cancel this appointment?')) {
+                                                        event.preventDefault();
+                                                    }
+                                                }}>
+                                                    <CsrfField />
+                                                    <input name="_method" type="hidden" value="PATCH" />
+                                                    <button className="inline-flex h-9 items-center rounded-full border border-border bg-surface px-3 text-xs font-medium text-danger transition hover:bg-muted" type="submit">Cancel</button>
+                                                </form>
+                                            </>
                                         )}
                                     </div>
                                 </article>

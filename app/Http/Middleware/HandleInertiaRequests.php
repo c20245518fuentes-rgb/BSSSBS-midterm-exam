@@ -1,6 +1,7 @@
 <?php
 
 namespace App\Http\Middleware;
+
 use Illuminate\Http\Request;
 use Inertia\Middleware;
 
@@ -29,6 +30,7 @@ class HandleInertiaRequests extends Middleware
             ],
             'old' => fn () => $request->session()->get('_old_input', []),
             'timezone' => config('app.timezone'),
+            'unreadNotificationCount' => fn () => $request->user()?->unreadNotifications()->count() ?? 0,
         ];
     }
 }

@@ -464,6 +464,120 @@ class AppointmentBookingTest extends TestCase
 
     }
 
+    public function test_customer_can_cancel_only_their_own_unpaid_appointment(): void
+    {
+        $client = $this->signInAsCustomer();
+        $appointment = Appointment::factory()->create([
+            'client_id' => $client->id,
+            'appointment_datetime' => now()->addDay(),
+        ]);
+        $appointment->billingInvoice()->create([
+            'total_amount' => 500,
+            'payment_status' => BillingInvoice::PAYMENT_UNPAID,
+        ]);
+
+        $this->patch(route('appointments.cancel', $appointment))
+            ->assertRedirect(route('appointments.index'));
+
+        $this->assertDatabaseHas('appointments', [
+            'id' => $appointment->id,
+            'status' => Appointment::STATUS_CANCELLED,
+        ]);
+        $this->assertDatabaseHas('notifications', [
+            'notifiable_id' => $client->user_id,
+            'notifiable_type' => User::class,
+        ]);
+
+        $otherClient = Client::factory()->create();
+        $otherAppointment = Appointment::factory()->create([
+            'client_id' => $otherClient->id,
+            'appointment_datetime' => now()->addDay(),
+        ]);
+
+        $this->patch(route('appointments.cancel', $otherAppointment))
+            ->assertForbidden();
+    }
+
+    public function test_customer_cannot_cancel_a_paid_appointment(): void
+    {
+        $client = $this->signInAsCustomer();
+        $appointment = Appointment::factory()->create([
+            'client_id' => $client->id,
+            'status' => Appointment::STATUS_COMPLETED,
+            'appointment_datetime' => now()->addDay(),
+        ]);
+        $invoice = $appointment->billingInvoice()->create([
+            'total_amount' => 500,
+            'payment_status' => BillingInvoice::PAYMENT_PAID,
+        ]);
+
+        $this->patch(route('appointments.cancel', $appointment))
+            ->assertRedirect()
+            ->assertSessionHasErrors('appointment');
+
+        $this->assertDatabaseHas('appointments', [
+            'id' => $appointment->id,
+            'status' => Appointment::STATUS_COMPLETED,
+        ]);
+        $this->assertDatabaseHas('billing_invoices', [
+            'id' => $invoice->id,
+            'payment_status' => BillingInvoice::PAYMENT_PAID,
+        ]);
+    }
+
+    public function test_studio_cannot_edit_cancelled_appointments(): void
+    {
+        $this->actingAs(User::factory()->admin()->create());
+        $appointment = Appointment::factory()->create([
+            'status' => Appointment::STATUS_CANCELLED,
+            'appointment_datetime' => now()->addDay(),
+        ]);
+
+        $this->from(route('appointments.index'))
+            ->put(route('appointments.update', $appointment), [
+                'client_id' => $appointment->client_id,
+                'stylist_id' => $appointment->stylist_id,
+                'service_id' => $appointment->service_id,
+                'appointment_datetime' => now()->addDays(2)->format('Y-m-d H:i:s'),
+                'status' => Appointment::STATUS_SCHEDULED,
+            ])
+            ->assertRedirect(route('appointments.index'))
+            ->assertSessionHasErrors('appointment');
+
+        $this->assertDatabaseHas('appointments', [
+            'id' => $appointment->id,
+            'status' => Appointment::STATUS_CANCELLED,
+        ]);
+    }
+
+    public function test_studio_updates_reject_past_dates_and_dates_beyond_one_year(): void
+    {
+        $this->actingAs(User::factory()->admin()->create());
+        $appointment = Appointment::factory()->create();
+
+        $this->from(route('appointments.index'))
+            ->put(route('appointments.update', $appointment), [
+                'client_id' => $appointment->client_id,
+                'stylist_id' => $appointment->stylist_id,
+                'service_id' => $appointment->service_id,
+                'appointment_datetime' => now()->subDay()->format('Y-m-d H:i:s'),
+                'status' => Appointment::STATUS_SCHEDULED,
+            ])
+            ->assertRedirect(route('appointments.index'))
+            ->assertSessionHasErrors('appointment_datetime');
+
+        $this->from(route('appointments.index'))
+            ->put(route('appointments.update', $appointment), [
+                'client_id' => $appointment->client_id,
+                'stylist_id' => $appointment->stylist_id,
+                'service_id' => $appointment->service_id,
+                'appointment_datetime' => now()->addYear()->addDay()->format('Y-m-d H:i:s'),
+                'status' => Appointment::STATUS_SCHEDULED,
+            ])
+            ->assertRedirect(route('appointments.index'))
+            ->assertSessionHasErrors('appointment_datetime');
+    }
+
     public function test_payment_marks_its_appointment_as_completed(): void
     {
         $appointment = Appointment::factory()->create();

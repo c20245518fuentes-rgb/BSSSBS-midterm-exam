@@ -21,7 +21,9 @@ class Appointment extends Model
         'client_id',
         'stylist_id',
         'service_id',
+        'recurring_appointment_series_id',
         'appointment_datetime',
+        'reminder_sent_at',
         'status',
     ];
 
@@ -29,6 +31,7 @@ class Appointment extends Model
     {
         return [
             'appointment_datetime' => 'datetime',
+            'reminder_sent_at' => 'datetime',
         ];
     }
 
@@ -45,6 +48,11 @@ class Appointment extends Model
     public function service(): BelongsTo
     {
         return $this->belongsTo(Service::class);
+    }
+
+    public function recurringAppointmentSeries(): BelongsTo
+    {
+        return $this->belongsTo(RecurringAppointmentSeries::class);
     }
 
     public function billingInvoice(): HasOne

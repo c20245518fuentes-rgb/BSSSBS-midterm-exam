@@ -43,7 +43,7 @@ function ThemeToggleButton({ theme, onToggle, className = '' }: { theme: ThemeMo
 }
 
 export default function AppLayout({ children, title }: AppLayoutProps) {
-    const { auth, errors, flash } = usePage<SharedPageProps>().props;
+    const { auth, errors, flash, unreadNotificationCount } = usePage<SharedPageProps>().props;
     const user = auth.user;
     const { theme, toggleTheme } = useThemeMode();
     const messages = Object.values(errors).flatMap((message) => (Array.isArray(message) ? message : [message]));
@@ -142,6 +142,11 @@ export default function AppLayout({ children, title }: AppLayoutProps) {
                                 <span className="truncate text-sm font-semibold">Maison Studio</span>
                             </div>
                             <div className="ml-auto flex items-center gap-3">
+                                <Link aria-label={`Notifications${unreadNotificationCount > 0 ? `, ${unreadNotificationCount} unread` : ''}`} className="relative inline-flex h-9 items-center gap-2 rounded-full border border-border bg-surface px-3 text-sm font-medium text-subtle shadow-sm transition hover:bg-muted hover:text-foreground" href="/notifications">
+                                    <span aria-hidden="true">♧</span>
+                                    <span className="hidden sm:inline">Notifications</span>
+                                    {unreadNotificationCount > 0 && <span className="inline-flex min-w-5 items-center justify-center rounded-full bg-brand px-1.5 py-0.5 text-[10px] font-semibold text-white">{unreadNotificationCount}</span>}
+                                </Link>
                                 <ThemeToggleButton onToggle={toggleTheme} theme={theme} />
                                 <div className="hidden text-right sm:block">
                                     <p className="text-sm font-semibold text-foreground">{user.name}</p>

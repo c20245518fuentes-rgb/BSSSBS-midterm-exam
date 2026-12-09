@@ -8,6 +8,7 @@ use App\Http\Controllers\Auth\RegisteredUserController;
 use App\Http\Controllers\BillingInvoiceController;
 use App\Http\Controllers\CustomerProfileController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\ServiceController;
 use App\Http\Controllers\StylistController;
 use Illuminate\Support\Facades\Route;
@@ -49,6 +50,19 @@ Route::middleware('auth')->group(function (): void {
 
     Route::resource('appointments', AppointmentController::class)
         ->only(['index', 'create', 'store']);
+    Route::get('appointments/availability', [AppointmentController::class, 'availability'])
+        ->name('appointments.availability');
+    Route::get('appointments/{appointment}/reschedule', [AppointmentController::class, 'rescheduleForm'])
+        ->name('appointments.reschedule');
+    Route::patch('appointments/{appointment}/reschedule', [AppointmentController::class, 'reschedule'])
+        ->name('appointments.reschedule.update');
+    Route::patch('appointments/{appointment}/cancel', [AppointmentController::class, 'cancel'])
+        ->name('appointments.cancel');
+    Route::get('notifications', [NotificationController::class, 'index'])->name('notifications.index');
+    Route::patch('notifications/{notification}/read', [NotificationController::class, 'markAsRead'])
+        ->name('notifications.read');
+    Route::patch('notifications/read-all', [NotificationController::class, 'markAllAsRead'])
+        ->name('notifications.read-all');
 
     Route::middleware('can:manage-studio')->group(function (): void {
         Route::get('dashboard', [DashboardController::class, 'index'])->name('dashboard');

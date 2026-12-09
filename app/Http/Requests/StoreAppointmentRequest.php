@@ -34,6 +34,7 @@ class StoreAppointmentRequest extends FormRequest
                 Rule::exists('stylists', 'id')->where('is_archived', false),
             ],
             'service_id' => ['required', 'integer', 'exists:services,id'],
+            'recurrence_frequency' => ['sometimes', 'in:none,weekly,monthly'],
             'appointment_datetime' => [
                 'required',
                 'date',

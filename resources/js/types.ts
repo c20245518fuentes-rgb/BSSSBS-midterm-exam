@@ -49,6 +49,7 @@ export type Appointment = {
     client: Client;
     stylist: Stylist;
     service: Service;
+    recurring_appointment_series?: { frequency: 'weekly' | 'monthly' } | null;
     billing_invoice?: BillingInvoice | null;
     billingInvoice?: BillingInvoice | null;
 };
@@ -67,6 +68,7 @@ export type SharedPageProps = {
     flash: { success?: string | null; status?: string | null };
     old: Record<string, string | undefined>;
     timezone: string;
+    unreadNotificationCount: number;
 };
 
 declare module '@inertiajs/core' {
